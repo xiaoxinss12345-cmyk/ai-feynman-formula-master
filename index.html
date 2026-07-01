@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AI Feynman公式通 — 物理启发的符号回归增强框架，基于PhySO扩展奇偶对称性、守恒定律和渐近行为约束">
+    <meta name="keywords" content="symbolic regression, physics-informed, parity symmetry, conservation laws, asymptotic behavior, PhySO">
+    <title>AI Feynman公式通 — 物理约束符号回归</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔬</text></svg>">
+</head>
+<body>
+    <!-- Hero -->
+    <section class="hero">
+        <div class="hero-inner">
+            <div class="hero-badge">v1.0 · Based on PhySO v1.1.11</div>
+            <h1 class="hero-title">AI Feynman<br><span class="accent">公式通</span></h1>
+            <p class="hero-subtitle">物理约束符号回归 · 从数据中自动发现满足物理定律的数学公式</p>
+            <div class="hero-tags">
+                <span class="tag">奇偶对称性</span>
+                <span class="tag">守恒定律</span>
+                <span class="tag">渐近行为</span>
+                <span class="tag">量纲分析</span>
+            </div>
+            <div class="hero-actions">
+                <a href="#modules" class="btn-primary">查看增强模块</a>
+                <a href="#install" class="btn-secondary">安装指南</a>
+            </div>
+        </div>
+        <div class="hero-decoration">
+            <div class="formula-float f1">f(-x) = f(x)</div>
+            <div class="formula-float f2">∂E/∂t = 0</div>
+            <div class="formula-float f3">lim f(x) ~ x²</div>
+            <div class="formula-float f4">[E] = kg·m²/s²</div>
+        </div>
+    </section>
+
+    <!-- What is it -->
+    <section class="section" id="about">
+        <h2 class="section-title">什么是 AI Feynman公式通？</h2>
+        <p class="section-desc">
+            AI Feynman公式通 是基于 <strong>PhySO</strong>（物理启发的符号回归框架）的增强版本，
+            在原有的量纲分析先验基础上，新增了三大物理约束模块，
+            让符号回归引擎在搜索公式时<strong>不仅遵守量纲一致性，还遵守对称性、守恒定律和渐近行为</strong>，
+            大幅压缩搜索空间，更快发现物理规律。
+        </p>
+        <div class="comparison-grid">
+            <div class="comparison-card original">
+                <div class="card-label">PhySO 原版</div>
+                <div class="card-content">
+                    <div class="constraint-item dim">量纲分析 ✓</div>
+                    <div class="constraint-item missing">奇偶对称性 ✗</div>
+                    <div class="constraint-item missing">守恒定律 ✗</div>
+                    <div class="constraint-item missing">渐近行为 ✗</div>
+                </div>
+            </div>
+            <div class="comparison-card enhanced">
+                <div class="card-label">AI Feynman公式通</div>
+                <div class="card-content">
+                    <div class="constraint-item dim">量纲分析 ✓</div>
+                    <div class="constraint-item new">奇偶对称性 ✓</div>
+                    <div class="constraint-item new">守恒定律 ✓</div>
+                    <div class="constraint-item new">渐近行为 ✓</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Three Modules -->
+    <section class="section" id="modules">
+        <h2 class="section-title">三大增强模块</h2>
+        <div class="modules-grid">
+            <!-- Module 1: Parity -->
+            <div class="module-card" id="parity">
+                <div class="module-icon">🔄</div>
+                <div class="module-type">Prior · 生成时约束</div>
+                <h3 class="module-name">ParitySymmetryPrior</h3>
+                <p class="module-subtitle">奇偶对称性先验</p>
+                <p class="module-desc">
+                    在逐 token 生成时追踪子表达式的奇偶性传播链，
+                    禁止违反目标对称性的操作选择。
+                </p>
+                <div class="module-detail">
+                    <div class="parity-rule">
+                        <span class="rule-label">复合规则</span>
+                        <div class="rule-grid">
+                            <div class="rule">Even(Even) = <em>Even</em></div>
+                            <div class="rule">Odd(Odd) = <em>Even</em></div>
+                            <div class="rule">Even(Odd) = <em>Odd</em></div>
+                            <div class="rule">Odd(Even) = <em>Odd</em></div>
+                        </div>
+                    </div>
+                    <div class="parity-ops">
+                        <span class="rule-label">操作分类</span>
+                        <div class="ops-row">
+                            <span class="op even">cos · n² · abs · n⁴ · cosh → Even</span>
+                            <span class="op odd">sin · neg · n³ · inv · tan → Odd</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="module-example">
+                    <code>已知目标 y = x₁² + cos(x₂) 是偶函数<br>→ 禁止 sin/n³/neg 等永远产生奇结果的操作</code>
+                </div>
+            </div>
+
+            <!-- Module 2: Conservation -->
+            <div class="module-card" id="conservation">
+                <div class="module-icon">⚖️</div>
+                <div class="module-type">RewardFilter · 后验修正</div>
+                <h3 class="module-name">ConservationRewardFilter</h3>
+                <p class="module-subtitle">守恒定律奖励过滤器</p>
+                <p class="module-desc">
+                    在表达式生成完成后，用 torch.autograd 检验守恒条件，
+                    对违反守恒定律的表达式降低 reward。
+                </p>
+                <div class="module-detail">
+                    <div class="conservation-types">
+                        <span class="rule-label">支持的守恒类型</span>
+                        <div class="type-list">
+                            <div class="ctype">∂f/∂x_i ≈ 0 — 常量守恒</div>
+                            <div class="ctype">f(x₁,x₂) - f(x₂,x₁) ≈ 0 — 对称守恒</div>
+                            <div class="ctype">Σ f(x_i) ≈ C — 总量守恒</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="module-example">
+                    <code>已知能量守恒 E(x,v) = const<br>→ 检验 ∂E/∂t ≈ 0，违反者 reward ×0.5</code>
+                </div>
+            </div>
+
+            <!-- Module 3: Asymptotic -->
+            <div class="module-card" id="asymptotic">
+                <div class="module-icon">📈</div>
+                <div class="module-type">RewardFilter · 后验修正</div>
+                <h3 class="module-name">AsymptoticRewardFilter</h3>
+                <p class="module-subtitle">渐近行为奖励过滤器</p>
+                <p class="module-desc">
+                    在表达式生成完成后，在极限点求值验证渐近行为，
+                    对不满足预期边界条件的表达式降低 reward。
+                </p>
+                <div class="module-detail">
+                    <div class="asymptotic-types">
+                        <span class="rule-label">支持的渐近约束</span>
+                        <div class="type-list">
+                            <div class="atype">f(0) ≈ 0 — 零点约束</div>
+                            <div class="atype">f(x) ~ x^n 当 x→∞ — 幂律渐近</div>
+                            <div class="atype">f(x) → C 当 x→∞ — 有界渐近</div>
+                            <div class="atype">f(x) → 0 当 x→∞ — 衰减渐近</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="module-example">
+                    <code>已知 x→∞ 时 y ~ x²<br>→ 检验 f(large_x)/x² ≈ const，偏离者 reward ×0.3</code>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="section" id="how">
+        <h2 class="section-title">工作原理</h2>
+        <div class="flow-diagram">
+            <div class="flow-step">
+                <div class="step-num">1</div>
+                <div class="step-content">
+                    <h4>数据输入</h4>
+                    <p>X (特征矩阵) + y (目标值) + 物理约束配置</p>
+                </div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step prior">
+                <div class="step-num">2</div>
+                <div class="step-content">
+                    <h4>Prior 约束</h4>
+                    <p>量纲分析 + <em>奇偶对称性</em><br>逐 token 生成时掩码</p>
+                </div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+                <div class="step-num">3</div>
+                <div class="step-content">
+                    <h4>RNN 采样</h4>
+                    <p>强化学习策略网络<br>生成候选表达式</p>
+                </div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step filter">
+                <div class="step-num">4</div>
+                <div class="step-content">
+                    <h4>RewardFilter</h4>
+                    <p><em>守恒定律</em> + <em>渐近行为</em><br>后验修正 reward</p>
+                </div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+                <div class="step-num">5</div>
+                <div class="step-content">
+                    <h4>输出公式</h4>
+                    <p>帕累托最优候选集<br>按复杂度-精度排序</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Architecture diagram -->
+    <section class="section" id="architecture">
+        <h2 class="section-title">架构对比</h2>
+        <div class="arch-comparison">
+            <div class="arch-box original">
+                <h4>PhySO 原版架构</h4>
+                <div class="arch-flow">
+                    <div class="arch-block">RNN Cell</div>
+                    <div class="arch-arrow">↓</div>
+                    <div class="arch-block priors">PriorCollection<br><small>量纲分析 · 长度约束 · 嵌套约束</small></div>
+                    <div class="arch-arrow">↓</div>
+                    <div class="arch-block">token 选择</div>
+                    <div class="arch-arrow">↓</div>
+                    <div class="arch-block">SquashedNRMSE reward</div>
+                    <div class="arch-arrow">↓</div>
+                    <div class="arch-block">REINFORCE 策略梯度</div>
+                </div>
+            </div>
+            <div class="arch-box enhanced">
+                <h4>AI Feynman公式通架构</h4>
+                <div class="arch-flow">
+                    <div class="arch-block">RNN Cell</div>
+                    <div class="arch-arrow">↓</div>
+                    <div class="arch-block priors">PriorCollection<br><small>量纲分析 · 长度约束 · 嵌套约束</small><br><strong class="new-badge">+ ParitySymmetryPrior</strong></div>
+                    <div class="arch-arrow">↓</div>
+                    <div class="arch-block">token 选择</div>
+                    <div class="arch-arrow">↓</div>
+                    <div class="arch-block reward">SquashedNRMSE reward</div>
+                    <div class="arch-arrow">↓</div>
+                    <div class="arch-block filter">RewardFilterCollection<br><strong class="new-badge">+ ConservationRewardFilter</strong><br><strong class="new-badge">+ AsymptoticRewardFilter</strong></div>
+                    <div class="arch-arrow">↓</div>
+                    <div class="arch-block">REINFORCE 策略梯度</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Install -->
+    <section class="section" id="install">
+        <h2 class="section-title">安装指南</h2>
+        <div class="install-steps">
+            <div class="install-step">
+                <div class="step-num">Step 1</div>
+                <div class="step-content">
+                    <h4>安装依赖</h4>
+                    <pre><code>pip install physo torch numpy</code></pre>
+                </div>
+            </div>
+            <div class="install-step">
+                <div class="step-num">Step 2</div>
+                <div class="step-content">
+                    <h4>克隆增强版</h4>
+                    <pre><code>git clone https://github.com/YOUR_USERNAME/ai-feynman-formula-master.git
+cd ai-feynman-formula-master/physo-enhanced</code></pre>
+                </div>
+            </div>
+            <div class="install-step">
+                <div class="step-num">Step 3</div>
+                <div class="step-content">
+                    <h4>替换 PhySO 包</h4>
+                    <pre><code># 将增强版 physo 目录复制到 site-packages
+cp -r physo/ $(python -c "import physo; print(physo.__file__.rstrip('__init__.py'))")</code></pre>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Usage -->
+    <section class="section" id="usage">
+        <h2 class="section-title">使用示例</h2>
+        <div class="usage-tabs">
+            <button class="tab-btn active" onclick="switchTab('parity-tab')">奇偶对称性</button>
+            <button class="tab-btn" onclick="switchTab('conservation-tab')">守恒定律</button>
+            <button class="tab-btn" onclick="switchTab('asymptotic-tab')">渐近行为</button>
+        </div>
+        <div class="tab-content active" id="parity-tab">
+            <pre><code>import numpy as np
+from physo.learn.monitoring import monitor
+from physo.config.config_enhanced import priors_config_even, reward_config
+
+# 发现偶函数: y = x₁² + cos(x₂)
+X = np.random.randn(100, 2)
+y = X[:, 0]**2 + np.cos(X[:, 1])
+
+# 在 priors 中加入 ParitySymmetryPrior
+priors_config = priors_config_even  # desired_parity="even"
+
+# 运行符号回归
+best, logs = physo.fit(
+    X, y,
+    priors_config=priors_config,
+    reward_config=reward_config,
+    run_config=physo.config.config0.RUN_CONFIG,
+)
+print(best)  # → x₁² + cos(x₂)</code></pre>
+        </div>
+        <div class="tab-content" id="conservation-tab">
+            <pre><code>import numpy as np
+from physo.physym.reward_filter import ConservationRewardFilter
+
+# 发现守恒函数: E = ½mv² + mgh (能量守恒)
+X = np.random.randn(100, 2)  # [v, h]
+y = 0.5 * X[:, 0]**2 + 9.8 * X[:, 1]
+
+# 配置守恒约束: ∂E/∂t = 0
+reward_filter_config = {
+    "ConservationRewardFilter": {
+        "conserved_variables": [0],  # 对第0个变量守恒
+        "penalty_factor": 0.5,
+    },
+}
+
+# 在 make_RewardsComputer 中传入 reward_filter_config
+reward_fn = make_RewardsComputer(
+    reward_filter_config=reward_filter_config,
+)</code></pre>
+        </div>
+        <div class="tab-content" id="asymptotic-tab">
+            <pre><code>import numpy as np
+from physo.physym.reward_filter import AsymptoticRewardFilter
+
+# 发现幂律函数: y ~ x² 当 x→∞
+X = np.random.randn(100, 1) * 5
+y = X[:, 0]**2
+
+# 配置渐近约束: f(x) ~ x² 当 x→∞
+reward_filter_config = {
+    "AsymptoticRewardFilter": {
+        "asymptotic_conditions": [
+            {"variable": 0, "direction": "inf", "power": 2},
+        ],
+        "test_points": [1e3, 1e4, 1e5],
+        "tolerance": 0.1,
+        "penalty_factor": 0.3,
+    },
+}</code></pre>
+        </div>
+    </section>
+
+    <!-- Changes summary -->
+    <section class="section" id="changes">
+        <h2 class="section-title">改动清单</h2>
+        <div class="changes-grid">
+            <div class="change-card new">
+                <div class="change-type">新增文件</div>
+                <div class="change-file">parity_prior.py</div>
+                <div class="change-lines">499 行</div>
+                <div class="change-desc">ParitySymmetryPrior 类，追踪奇偶性传播链，掩码约束 token</div>
+            </div>
+            <div class="change-card new">
+                <div class="change-type">新增文件</div>
+                <div class="change-file">reward_filter.py</div>
+                <div class="change-lines">612 行</div>
+                <div class="change-desc">ConservationRewardFilter + AsymptoticRewardFilter + RewardFilterCollection</div>
+            </div>
+            <div class="change-card new">
+                <div class="change-type">新增文件</div>
+                <div class="change-file">config_enhanced.py</div>
+                <div class="change-lines">277 行</div>
+                <div class="change-desc">增强配置模板，三个新模块的完整使用示例</div>
+            </div>
+            <div class="change-card modified">
+                <div class="change-type">修改文件</div>
+                <div class="change-file">prior.py</div>
+                <div class="change-lines">+6 行</div>
+                <div class="change-desc">延迟导入注册 ParitySymmetryPrior 到 PRIORS_DICT</div>
+            </div>
+            <div class="change-card modified">
+                <div class="change-type">修改文件</div>
+                <div class="change-file">reward.py</div>
+                <div class="change-lines">+11 行</div>
+                <div class="change-desc">导入 RewardFilterCollection，RewardsComputer 加入 reward_filter 参数</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-inner">
+            <div class="footer-brand">
+                <strong>AI Feynman公式通</strong> · 物理约束符号回归
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/WassimTenachi/PhySO" target="_blank">PhySO 原版</a>
+                <a href="#about">关于</a>
+                <a href="#modules">模块</a>
+                <a href="#install">安装</a>
+            </div>
+            <div class="footer-note">
+                基于 PhySO v1.1.11 扩展 · 最小侵入式改动 · 原始源码完整备份
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
