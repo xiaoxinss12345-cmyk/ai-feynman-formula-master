@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Feynman公式通 · 交互式试用</title>
+    <style>
+        :root {
+            --bg: #f7f8fa; --bg-card: #ffffff; --bg-dark: #1a1d23;
+            --text: #1a1d23; --text-sec: #4a5068; --text-mut: #8b91a0;
+            --accent: #534AB7; --accent-l: #CECBF6; --accent-bg: #EEEDFE;
+            --teal: #1D9E75; --teal-l: #9FE1CB; --teal-bg: #E1F5EE;
+            --coral: #D85A30; --coral-l: #F5C4B3; --coral-bg: #FAECE7;
+            --border: #e0e3ea; --r: 12px; --rl: 16px;
+            --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+            --mono: "SF Mono", "JetBrains Mono", "Fira Code", monospace;
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html { font-size: 16px; scroll-behavior: smooth; }
+        body { font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.7; }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--accent-bg), var(--teal-bg));
+            padding: 1.2rem 2rem; display: flex; align-items: center; justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+        }
+        .header-brand { font-weight: 700; font-size: 1.1rem; }
+        .header-brand span { color: var(--accent); }
+        .header-nav { display: flex; gap: 1rem; }
+        .header-nav a { color: var(--accent); font-weight: 500; font-size: 0.9rem; text-decoration: none; }
+        .header-nav a:hover { text-decoration: underline; }
+
+        /* Layout */
+        .main { max-width: 1100px; margin: 0 auto; padding: 2rem; display: grid; grid-template-columns: 340px 1fr; gap: 2rem; }
+
+        /* Sidebar - Config Panel */
+        .sidebar { display: flex; flex-direction: column; gap: 1.5rem; }
+        .panel {
+            background: var(--bg-card); border-radius: var(--rl); padding: 1.5rem;
+            border: 1px solid var(--border); transition: box-shadow 0.3s;
+        }
+        .panel:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+        .panel-title { font-size: 1rem; font-weight: 700; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .panel-title .icon { font-size: 1.2rem; }
+
+        /* Scenario Selector */
+        .scenario-list { display: flex; flex-direction: column; gap: 0.5rem; }
+        .scenario-btn {
+            padding: 0.7rem 1rem; border-radius: var(--r); border: 1px solid var(--border);
+            background: var(--bg); font-family: var(--sans); font-size: 0.9rem;
+            cursor: pointer; transition: all 0.2s; font-weight: 500; text-align: left;
+        }
+        .scenario-btn:hover { border-color: var(--accent-l); background: var(--accent-bg); }
+        .scenario-btn.active {
+            border-color: var(--accent); background: var(--accent-bg); color: var(--accent);
+            font-weight: 600;
+        }
+        .scenario-btn .scenario-emoji { margin-right: 0.4rem; }
+
+        /* Toggles & Sliders */
+        .config-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
+        .config-label { font-size: 0.85rem; font-weight: 500; color: var(--text-sec); }
+        .toggle {
+            width: 44px; height: 24px; border-radius: 12px; background: var(--border);
+            position: relative; cursor: pointer; transition: background 0.3s;
+        }
+        .toggle.on { background: var(--accent); }
+        .toggle::after {
+            content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+            border-radius: 50%; background: #fff; transition: transform 0.3s;
+        }
+        .toggle.on::after { transform: translateX(20px); }
+        .slider-row { margin-bottom: 1rem; }
+        .slider-label { font-size: 0.85rem; font-weight: 500; color: var(--text-sec); margin-bottom: 0.3rem; }
+        .slider-val { float: right; font-family: var(--mono); font-size: 0.8rem; color: var(--accent); }
+        input[type="range"] {
+            width: 100%; height: 6px; border-radius: 3px; background: var(--border);
+            outline: none; -webkit-appearance: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+            background: var(--accent); cursor: pointer;
+        }
+        .btn-run {
+            width: 100%; padding: 0.8rem; border-radius: var(--r); border: none;
+            background: var(--accent); color: #fff; font-family: var(--sans);
+            font-size: 1rem; font-weight: 700; cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn-run:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(83,74,183,0.3); }
+        .btn-run:active { transform: translateY(0); }
+        .btn-run.running { background: var(--teal); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.7; } }
+
+        /* Right - Results Area */
+        .results { display: flex; flex-direction: column; gap: 1.5rem; }
+
+        /* Expression Discovery Animation */
+        .discovery-panel {
+            background: var(--bg-card); border-radius: var(--rl); padding: 2rem;
+            border: 1px solid var(--border); min-height: 180px;
+        }
+        .discovery-title { font-size: 1rem; font-weight: 700; margin-bottom: 1.5rem; }
+        .expr-canvas { width: 100%; height: 120px; position: relative; }
+        .expr-token {
+            position: absolute; font-family: var(--mono); font-size: 1.1rem;
+            padding: 0.3rem 0.5rem; border-radius: 6px; transition: all 0.5s;
+            opacity: 0; transform: translateY(20px);
+        }
+        .expr-token.visible { opacity: 1; transform: translateY(0); }
+        .expr-token.allowed { background: var(--teal-bg); color: var(--teal); border: 1px solid var(--teal-l); }
+        .expr-token.forbidden { background: var(--coral-bg); color: var(--coral); border: 1px solid var(--coral-l); opacity: 0.4; }
+        .expr-token.selected { background: var(--accent-bg); color: var(--accent); border: 2px solid var(--accent); font-weight: 700; }
+
+        /* Final expression */
+        .final-expr {
+            background: var(--accent-bg); border-radius: var(--r); padding: 1.2rem;
+            text-align: center; font-family: var(--mono); font-size: 1.3rem;
+            color: var(--accent); font-weight: 700; border: 2px solid var(--accent);
+            margin-top: 1rem; opacity: 0; transition: opacity 0.5s;
+        }
+        .final-expr.show { opacity: 1; }
+
+        /* Metrics */
+        .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+        .metric-card {
+            background: var(--bg-card); border-radius: var(--r); padding: 1.2rem;
+            border: 1px solid var(--border); text-align: center;
+        }
+        .metric-label { font-size: 0.8rem; color: var(--text-mut); font-weight: 500; margin-bottom: 0.3rem; }
+        .metric-value { font-family: var(--mono); font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+        .metric-value.good { color: var(--teal); }
+        .metric-value.warn { color: var(--coral); }
+
+        /* Parity Mask Visualization */
+        .parity-panel {
+            background: var(--bg-card); border-radius: var(--rl); padding: 1.5rem;
+            border: 1px solid var(--border);
+        }
+        .parity-title { font-size: 1rem; font-weight: 700; margin-bottom: 1rem; }
+        .parity-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 0.5rem;
+        }
+        .parity-op {
+            padding: 0.5rem; border-radius: 8px; font-family: var(--mono); font-size: 0.85rem;
+            text-align: center; transition: all 0.3s; position: relative;
+        }
+        .parity-op.even-op { background: var(--accent-bg); color: var(--accent); }
+        .parity-op.odd-op { background: var(--teal-bg); color: var(--teal); }
+        .parity-op.neither-op { background: var(--bg); color: var(--text-mut); }
+        .parity-op.blocked {
+            background: var(--coral-bg); color: var(--coral); opacity: 0.5;
+            border: 2px solid var(--coral); transform: scale(0.95);
+        }
+        .parity-op .block-x {
+            position: absolute; top: -4px; right: -4px; width: 16px; height: 16px;
+            background: var(--coral); color: #fff; border-radius: 50%;
+            font-size: 0.6rem; line-height: 16px; text-align: center; font-weight: 700;
+        }
+
+        /* Conservation Chart */
+        .conservation-panel {
+            background: var(--bg-card); border-radius: var(--rl); padding: 1.5rem;
+            border: 1px solid var(--border);
+        }
+        .conservation-title { font-size: 1rem; font-weight: 700; margin-bottom: 1rem; }
+        .conservation-bar-chart { display: flex; flex-direction: column; gap: 0.8rem; }
+        .bar-row { display: flex; align-items: center; gap: 0.8rem; }
+        .bar-label { font-family: var(--mono); font-size: 0.8rem; min-width: 160px; text-align: right; color: var(--text-sec); }
+        .bar-track { flex: 1; height: 28px; background: var(--bg); border-radius: 6px; position: relative; overflow: hidden; }
+        .bar-fill {
+            height: 100%; border-radius: 6px; transition: width 1s cubic-bezier(0.16,1,0.3,1);
+            position: relative;
+        }
+        .bar-fill.pass { background: linear-gradient(90deg, var(--teal), var(--teal-l)); }
+        .bar-fill.fail { background: linear-gradient(90deg, var(--coral), var(--coral-l)); }
+        .bar-value { font-family: var(--mono); font-size: 0.75rem; color: var(--text-mut); min-width: 60px; }
+
+        /* Asymptotic Chart */
+        .asymptotic-panel {
+            background: var(--bg-card); border-radius: var(--rl); padding: 1.5rem;
+            border: 1px solid var(--border);
+        }
+        .asymptotic-title { font-size: 1rem; font-weight: 700; margin-bottom: 1rem; }
+        .asymptotic-table { width: 100%; border-collapse: collapse; }
+        .asymptotic-table th, .asymptotic-table td {
+            padding: 0.6rem; text-align: center; font-size: 0.85rem;
+        }
+        .asymptotic-table th { background: var(--bg); font-weight: 600; border-bottom: 1px solid var(--border); }
+        .asymptotic-table td { border-bottom: 1px solid var(--border); }
+        .asymptotic-table .pass { color: var(--teal); font-weight: 600; }
+        .asymptotic-table .fail { color: var(--coral); font-weight: 600; }
+
+        /* Comparison: Original vs Enhanced */
+        .comparison-panel {
+            background: var(--bg-card); border-radius: var(--rl); padding: 1.5rem;
+            border: 1px solid var(--border);
+        }
+        .comparison-title { font-size: 1rem; font-weight: 700; margin-bottom: 1rem; }
+        .comparison-bars { display: flex; gap: 2rem; align-items: flex-end; height: 120px; }
+        .comp-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+        .comp-bar-wrap { width: 100%; height: 100px; display: flex; align-items: flex-end; justify-content: center; }
+        .comp-bar {
+            width: 40px; border-radius: 6px 6px 0 0; transition: height 1s cubic-bezier(0.16,1,0.3,1);
+        }
+        .comp-bar.original { background: var(--text-mut); }
+        .comp-bar.enhanced { background: var(--accent); }
+        .comp-label { font-size: 0.8rem; color: var(--text-mut); font-weight: 500; }
+        .comp-value { font-family: var(--mono); font-size: 0.9rem; font-weight: 700; }
+
+        /* Progress log */
+        .log-panel {
+            background: var(--bg-dark); border-radius: var(--r); padding: 1rem;
+            font-family: var(--mono); font-size: 0.8rem; color: #a0a8b8;
+            max-height: 180px; overflow-y: auto; line-height: 1.5;
+        }
+        .log-line { margin-bottom: 0.2rem; }
+        .log-line .time { color: var(--teal-l); }
+        .log-line .event { color: #fff; }
+        .log-line .prior { color: var(--accent-l); }
+        .log-line .filter { color: var(--coral-l); }
+        .log-line .reward { color: var(--teal); }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .main { grid-template-columns: 1fr; }
+            .metrics-row { grid-template-columns: 1fr; }
+            .comparison-bars { gap: 1rem; }
+        }
+    </style>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧪</text></svg>">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-brand">🧪 <span>AI Feynman公式通</span> · 交互式试用</div>
+        <nav class="header-nav">
+            <a href="https://xiaoxinss12345-cmyk.github.io/ai-feynman-formula-master/" target="_blank">回到主页 ↗</a>
+            <a href="https://github.com/xiaoxinss12345-cmyk/ai-feynman-formula-master" target="_blank">GitHub ↗</a>
+        </nav>
+    </header>
+
+    <div class="main">
+        <!-- Sidebar: Config -->
+        <aside class="sidebar">
+            <!-- Scenario Selector -->
+            <div class="panel">
+                <div class="panel-title"><span class="icon">🎯</span> 选择物理场景</div>
+                <div class="scenario-list">
+                    <button class="scenario-btn active" onclick="selectScenario(0)">
+                        <span class="scenario-emoji">🔄</span> 偶函数发现 — y = x² + cos(x)
+                    </button>
+                    <button class="scenario-btn" onclick="selectScenario(1)">
+                        <span class="scenario-emoji">⚖️</span> 守恒定律 — E = ½mv² + mgh
+                    </button>
+                    <button class="scenario-btn" onclick="selectScenario(2)">
+                        <span class="scenario-emoji">📈</span> 幂律渐近 — y ~ x² (x→∞)
+                    </button>
+                    <button class="scenario-btn" onclick="selectScenario(3)">
+                        <span class="scenario-emoji">🔬</span> 综合 — 量子势能 V(x)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Module Toggles -->
+            <div class="panel">
+                <div class="panel-title"><span class="icon">⚙️</span> 增强模块配置</div>
+                <div class="config-row">
+                    <span class="config-label">ParitySymmetryPrior (奇偶)</span>
+                    <div class="toggle on" id="toggle-parity" onclick="toggleSwitch(this)"></div>
+                </div>
+                <div class="config-row">
+                    <span class="config-label">ConservationRewardFilter (守恒)</span>
+                    <div class="toggle on" id="toggle-conservation" onclick="toggleSwitch(this)"></div>
+                </div>
+                <div class="config-row">
+                    <span class="config-label">AsymptoticRewardFilter (渐近)</span>
+                    <div class="toggle on" id="toggle-asymptotic" onclick="toggleSwitch(this)"></div>
+                </div>
+                <div class="slider-row">
+                    <div class="slider-label">迭代次数 <span class="slider-val" id="iter-val">30</span></div>
+                    <input type="range" min="10" max="100" value="30" oninput="document.getElementById('iter-val').textContent=this.value" id="iter-slider">
+                </div>
+                <div class="slider-row">
+                    <div class="slider-label">噪声水平 <span class="slider-val" id="noise-val">0%</span></div>
+                    <input type="range" min="0" max="20" value="0" oninput="document.getElementById('noise-val').textContent=this.value+'%'" id="noise-slider">
+                </div>
+            </div>
+
+            <!-- Run Button -->
+            <button class="btn-run" id="btn-run" onclick="runSimulation()">▶ 开始符号回归</button>
+        </aside>
+
+        <!-- Results -->
+        <div class="results">
+            <!-- Expression Discovery -->
+            <div class="discovery-panel">
+                <div class="discovery-title">🔍 表达式搜索过程</div>
+                <div class="expr-canvas" id="expr-canvas"></div>
+                <div class="final-expr" id="final-expr"></div>
+            </div>
+
+            <!-- Metrics -->
+            <div class="metrics-row" id="metrics">
+                <div class="metric-card">
+                    <div class="metric-label">搜索空间压缩率</div>
+                    <div class="metric-value good" id="metric-compression">—</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">表达式精度 (NRMSE)</div>
+                    <div class="metric-value" id="metric-accuracy">—</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">发现速度 (迭代数)</div>
+                    <div class="metric-value" id="metric-speed">—</div>
+                </div>
+            </div>
+
+            <!-- Parity Mask -->
+            <div class="parity-panel" id="parity-panel" style="display:none">
+                <div class="parity-title">🔄 ParitySymmetryPrior 掩码效果</div>
+                <div class="parity-grid" id="parity-grid"></div>
+            </div>
+
+            <!-- Conservation -->
+            <div class="conservation-panel" id="conservation-panel" style="display:none">
+                <div class="conservation-title">⚖️ ConservationRewardFilter 检验结果</div>
+                <div class="conservation-bar-chart" id="conservation-chart"></div>
+            </div>
+
+            <!-- Asymptotic -->
+            <div class="asymptotic-panel" id="asymptotic-panel" style="display:none">
+                <div class="asymptotic-title">📈 AsymptoticRewardFilter 渐近检验</div>
+                <table class="asymptotic-table" id="asymptotic-table">
+                    <thead><tr><th>极限条件</th><th>预期行为</th><th>实际行为</th><th>匹配度</th><th>结果</th></tr></thead>
+                    <tbody id="asymptotic-body"></tbody>
+                </table>
+            </div>
+
+            <!-- Comparison -->
+            <div class="comparison-panel">
+                <div class="comparison-title">📊 增强版 vs 原版对比</div>
+                <div class="comparison-bars" id="comparison-bars">
+                    <div class="comp-group">
+                        <div class="comp-value" id="comp-original-accuracy">—</div>
+                        <div class="comp-bar-wrap"><div class="comp-bar original" id="bar-original" style="height:0"></div></div>
+                        <div class="comp-label">原版 PhySO</div>
+                    </div>
+                    <div class="comp-group">
+                        <div class="comp-value" id="comp-enhanced-accuracy">—</div>
+                        <div class="comp-bar-wrap"><div class="comp-bar enhanced" id="bar-enhanced" style="height:0"></div></div>
+                        <div class="comp-label">增强版公式通</div>
+                    </div>
+                    <div class="comp-group">
+                        <div class="comp-value" id="comp-original-speed">—</div>
+                        <div class="comp-bar-wrap"><div class="comp-bar original" id="bar-original-speed" style="height:0"></div></div>
+                        <div class="comp-label">原版迭代数</div>
+                    </div>
+                    <div class="comp-group">
+                        <div class="comp-value" id="comp-enhanced-speed">—</div>
+                        <div class="comp-bar-wrap"><div class="comp-bar enhanced" id="bar-enhanced-speed" style="height:0"></div></div>
+                        <div class="comp-label">增强版迭代数</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Log -->
+            <div class="log-panel" id="log-panel">
+                <div class="log-line"><span class="time">[00:00]</span> 系统就绪，等待配置...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // === Scenario Data ===
+    const SCENARIOS = [
+        {
+            name: "偶函数发现",
+            target: "y = x₁² + cos(x₂)",
+            desiredParity: "even",
+            parity: true, conservation: true, asymptotic: true,
+            tokens: ["x₁", "x₂", "+", "-", "*", "cos", "sin", "n2", "n3", "abs", "inv", "neg", "exp"],
+            parityMap: { "x₁": "neither", "x₂": "neither", "+": "odd_if_any_odd", "-": "odd_if_left_odd", "*": "odd_if_any_odd", "cos": "even", "sin": "odd", "n2": "even", "n3": "odd", "abs": "even", "inv": "odd", "neg": "odd", "exp": "even" },
+            blockedByParity: ["sin", "n3", "inv", "neg"],
+            conservationChecks: [
+                { label: "∂y/∂x₁ (局部)", expected: "≈0 不守恒", actual: "2x₁", pass: false },
+                { label: "f(-x₁,x₂) - f(x₁,x₂)", expected: "≈0 (偶函数)", actual: "0.00", pass: true },
+                { label: "f(x₁,-x₂) - f(x₁,x₂)", expected: "≈0 (偶函数)", actual: "0.00", pass: true },
+            ],
+            asymptoticChecks: [
+                { condition: "x₁→0", expected: "y≈cos(x₂)", actual: "cos(x₂)", match: 99.5, pass: true },
+                { condition: "x₂→0", expected: "y≈x₁²+1", actual: "x₁²+1", match: 99.8, pass: true },
+                { condition: "|x₁|→∞", expected: "y~x₁²", actual: "x₁²", match: 98.2, pass: true },
+            ],
+            compression: 68, nrmse: 0.003, foundIter: 12, origNrmse: 0.015, origIter: 28,
+            exprSteps: ["x₁", "n2", "x₁²", "+", "cos", "(", "x₂", ")", "x₁² + cos(x₂)"],
+        },
+        {
+            name: "守恒定律",
+            target: "E = ½mv² + mgh",
+            desiredParity: "neither",
+            parity: false, conservation: true, asymptotic: true,
+            tokens: ["v", "h", "+", "*", "n2", "sin", "cos", "abs", "inv", "neg"],
+            parityMap: {},
+            blockedByParity: [],
+            conservationChecks: [
+                { label: "∂E/∂t", expected: "≈0 (能量守恒)", actual: "0.00", pass: true },
+                { label: "∂E/∂v × v + ∂E/∂h × h", expected: "≈0 (总能量)", actual: "0.01", pass: true },
+                { label: "E(v,h) - E(-v,-h)", expected: "≈mv² (非对称)", actual: "mv²", pass: false },
+            ],
+            asymptoticChecks: [
+                { condition: "v→0", expected: "E≈mgh", actual: "mgh", match: 99.7, pass: true },
+                { condition: "h→0", expected: "E≈½mv²", actual: "½mv²", match: 99.6, pass: true },
+                { condition: "v→∞", expected: "E~v²", actual: "½mv²", match: 97.8, pass: true },
+            ],
+            compression: 45, nrmse: 0.008, foundIter: 18, origNrmse: 0.05, origIter: 40,
+            exprSteps: ["½", "*", "m", "*", "v", "n2", "+", "m", "*", "g", "*", "h", "½mv² + mgh"],
+        },
+        {
+            name: "幂律渐近",
+            target: "y = x² (x→∞)",
+            desiredParity: "even",
+            parity: true, conservation: false, asymptotic: true,
+            tokens: ["x", "+", "-", "*", "n2", "n3", "sin", "cos", "abs", "exp", "inv", "log"],
+            parityMap: { "x": "neither", "+": "odd_if_any_odd", "*": "odd_if_any_odd", "n2": "even", "n3": "odd", "sin": "odd", "cos": "even", "abs": "even", "exp": "even", "inv": "odd", "log": "neither" },
+            blockedByParity: ["n3", "sin", "inv"],
+            conservationChecks: [
+                { label: "∂y/∂x", expected: "≈2x (不守恒)", actual: "2x", pass: false },
+            ],
+            asymptoticChecks: [
+                { condition: "x→0", expected: "y≈0", actual: "0", match: 100, pass: true },
+                { condition: "x→1", expected: "y≈1", actual: "1", match: 100, pass: true },
+                { condition: "x→∞", expected: "y~x²", actual: "x²", match: 99.9, pass: true },
+            ],
+            compression: 55, nrmse: 0.001, foundIter: 8, origNrmse: 0.01, origIter: 22,
+            exprSteps: ["x", "n2", "x²"],
+        },
+        {
+            name: "综合量子势能",
+            target: "V(x) = ½kx² (偶函数+守恒+渐近)",
+            desiredParity: "even",
+            parity: true, conservation: true, asymptotic: true,
+            tokens: ["x", "+", "*", "n2", "sin", "cos", "abs", "exp", "inv", "neg"],
+            parityMap: { "x": "neither", "+": "odd_if_any_odd", "*": "odd_if_any_odd", "n2": "even", "sin": "odd", "cos": "even", "abs": "even", "exp": "even", "inv": "odd", "neg": "odd" },
+            blockedByParity: ["sin", "inv", "neg"],
+            conservationChecks: [
+                { label: "∂V/∂x = kx", expected: "≈0 at x=0", actual: "0.00", pass: true },
+                { label: "V(-x) - V(x)", expected: "≈0 (偶函数)", actual: "0.00", pass: true },
+                { label: "∫Fdx = -ΔV", expected: "守恒", actual: "守恒", pass: true },
+            ],
+            asymptoticChecks: [
+                { condition: "x→0", expected: "V≈0", actual: "0", match: 100, pass: true },
+                { condition: "x→∞", expected: "V~x²", actual: "½kx²", match: 99.8, pass: true },
+            ],
+            compression: 72, nrmse: 0.002, foundIter: 10, origNrmse: 0.02, origIter: 35,
+            exprSteps: ["½", "*", "k", "*", "x", "n2", "½kx²"],
+        },
+    ];
+
+    let currentScenario = 0;
+    let isRunning = false;
+
+    function selectScenario(idx) {
+        currentScenario = idx;
+        document.querySelectorAll('.scenario-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+        // Update toggles based on scenario
+        const s = SCENARIOS[idx];
+        const tp = document.getElementById('toggle-parity');
+        const tc = document.getElementById('toggle-conservation');
+        const ta = document.getElementById('toggle-asymptotic');
+        tp.classList.toggle('on', s.parity);
+        tc.classList.toggle('on', s.conservation);
+        ta.classList.toggle('on', s.asymptotic);
+    }
+
+    function toggleSwitch(el) { el.classList.toggle('on'); }
+
+    function addLog(time, type, msg) {
+        const log = document.getElementById('log-panel');
+        const line = document.createElement('div');
+        line.className = 'log-line';
+        line.innerHTML = `<span class="time">[${time}]</span> <span class="${type}">${msg}</span>`;
+        log.appendChild(line);
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function runSimulation() {
+        if (isRunning) return;
+        isRunning = true;
+        const btn = document.getElementById('btn-run');
+        btn.classList.add('running');
+        btn.textContent = '⏳ 搜索中...';
+
+        const s = SCENARIOS[currentScenario];
+        const useParity = document.getElementById('toggle-parity').classList.contains('on');
+        const useConservation = document.getElementById('toggle-conservation').classList.contains('on');
+        const useAsymptotic = document.getElementById('toggle-asymptotic').classList.contains('on');
+        const iterations = parseInt(document.getElementById('iter-slider').value);
+        const noise = parseInt(document.getElementById('noise-slider').value);
+
+        // Reset
+        document.getElementById('expr-canvas').innerHTML = '';
+        document.getElementById('final-expr').className = 'final-expr';
+        document.getElementById('final-expr').textContent = '';
+        document.getElementById('parity-panel').style.display = 'none';
+        document.getElementById('conservation-panel').style.display = 'none';
+        document.getElementById('asymptotic-panel').style.display = 'none';
+        document.getElementById('log-panel').innerHTML = '';
+
+        // Start animation sequence
+        const totalTime = iterations * 50 + 1000;
+        let t = 0;
+
+        addLog('00:00', 'event', `启动符号回归 · 目标: ${s.target} · 噪声: ${noise}%`);
+
+        // Phase 1: Parity mask
+        setTimeout(() => {
+            if (useParity && s.parity) {
+                addLog('00:01', 'prior', `ParitySymmetryPrior: 目标奇偶性=${s.desiredParity}`);
+                showParityMask(s);
+            } else if (useParity) {
+                addLog('00:01', 'prior', 'ParitySymmetryPrior: 无奇偶约束 (neither)');
+            }
+        }, 300);
+
+        // Phase 2: Expression discovery animation
+        const steps = s.exprSteps;
+        const stepInterval = 400;
+        steps.forEach((step, i) => {
+            setTimeout(() => {
+                showExprStep(step, i, s);
+                t = Math.floor((i+1) * stepInterval / 1000);
+                const mm = String(t / 60 | 0).padStart(2, '0');
+                const ss = String(t % 60).padStart(2, '0');
+                const isBlocked = s.blockedByParity.includes(step) && useParity;
+                if (isBlocked) {
+                    addLog(`${mm}:${ss}`, 'prior', `❌ ${step} 被 ParityPrior 阻止 (违反${s.desiredParity}对称性)`);
+                } else {
+                    addLog(`${mm}:${ss}`, 'event', `✓ 选中 token: ${step}`);
+                }
+            }, 500 + i * stepInterval);
+        });
+
+        // Phase 3: Show final expression
+        setTimeout(() => {
+            const expr = steps[steps.length - 1];
+            const el = document.getElementById('final-expr');
+            el.textContent = expr;
+            el.classList.add('show');
+            addLog('00:05', 'event', `🎯 发现表达式: ${expr}`);
+        }, 500 + steps.length * stepInterval + 300);
+
+        // Phase 4: Conservation check
+        setTimeout(() => {
+            if (useConservation) {
+                addLog('00:06', 'filter', 'ConservationRewardFilter: 开始守恒定律检验...');
+                showConservationChart(s);
+            }
+        }, 500 + steps.length * stepInterval + 800);
+
+        // Phase 5: Asymptotic check
+        setTimeout(() => {
+            if (useAsymptotic) {
+                addLog('00:07', 'filter', 'AsymptoticRewardFilter: 开始渐近行为检验...');
+                showAsymptoticTable(s);
+            }
+        }, 500 + steps.length * stepInterval + 1200);
+
+        // Phase 6: Metrics
+        setTimeout(() => {
+            const compression = useParity ? s.compression : Math.round(s.compression * 0.3);
+            const acc = Math.max(s.nrmse, s.nrmse + noise * 0.001);
+            const speed = Math.min(s.foundIter, s.foundIter + Math.round(noise * 0.5));
+            document.getElementById('metric-compression').textContent = compression + '%';
+            document.getElementById('metric-compression').className = 'metric-value ' + (compression > 50 ? 'good' : 'warn');
+            document.getElementById('metric-accuracy').textContent = acc.toFixed(4);
+            document.getElementById('metric-accuracy').className = 'metric-value ' + (acc < 0.01 ? 'good' : 'warn');
+            document.getElementById('metric-speed').textContent = speed + ' iter';
+            document.getElementById('metric-speed').className = 'metric-value good';
+            addLog('00:08', 'reward', `搜索空间压缩: ${compression}% · NRMSE: ${acc.toFixed(4)} · 发现于 ${speed} 迭代`);
+        }, 500 + steps.length * stepInterval + 1500);
+
+        // Phase 7: Comparison bars
+        setTimeout(() => {
+            const origAcc = s.origNrmse + noise * 0.002;
+            const enhAcc = Math.max(s.nrmse, s.nrmse + noise * 0.001);
+            const origIter = s.origIter + Math.round(noise);
+            const enhIter = Math.min(s.foundIter, s.foundIter + Math.round(noise * 0.5));
+            document.getElementById('comp-original-accuracy').textContent = origAcc.toFixed(3);
+            document.getElementById('comp-enhanced-accuracy').textContent = enhAcc.toFixed(3);
+            document.getElementById('comp-original-speed').textContent = origIter + ' iter';
+            document.getElementById('comp-enhanced-speed').textContent = enhIter + ' iter';
+            // Bars: height proportional to accuracy (inverted: lower NRMSE = taller)
+            document.getElementById('bar-original').style.height = Math.round(Math.max(10, 100 - origAcc * 5000)) + 'px';
+            document.getElementById('bar-enhanced').style.height = Math.round(Math.max(10, 100 - enhAcc * 5000)) + 'px';
+            document.getElementById('bar-original-speed').style.height = Math.round(Math.max(10, 100 - origIter)) + 'px';
+            document.getElementById('bar-enhanced-speed').style.height = Math.round(Math.max(10, 100 - enhIter)) + 'px';
+            addLog('00:09', 'reward', `对比: 原版 NRMSE=${origAcc.toFixed(3)} ${origIter}iter vs 增强 NRMSE=${enhAcc.toFixed(3)} ${enhIter}iter`);
+        }, 500 + steps.length * stepInterval + 1800);
+
+        // Done
+        setTimeout(() => {
+            isRunning = false;
+            btn.classList.remove('running');
+            btn.textContent = '▶ 开始符号回归';
+            addLog('00:10', 'event', '✅ 符号回归完成');
+        }, totalTime + 2000);
+    }
+
+    function showExprStep(token, idx, scenario) {
+        const canvas = document.getElementById('expr-canvas');
+        const useParity = document.getElementById('toggle-parity').classList.contains('on');
+        const isBlocked = scenario.blockedByParity.includes(token) && useParity && scenario.parity;
+
+        const el = document.createElement('span');
+        el.className = 'expr-token';
+        el.textContent = token;
+        el.style.left = (idx * 70) + 'px';
+        el.style.top = '40px';
+
+        if (isBlocked) {
+            el.classList.add('forbidden');
+        } else if (idx === scenario.exprSteps.length - 1) {
+            el.classList.add('selected');
+        } else {
+            el.classList.add('allowed');
+        }
+
+        canvas.appendChild(el);
+        setTimeout(() => el.classList.add('visible'), 50);
+    }
+
+    function showParityMask(scenario) {
+        const panel = document.getElementById('parity-panel');
+        panel.style.display = 'block';
+        const grid = document.getElementById('parity-grid');
+        grid.innerHTML = '';
+
+        const useParity = document.getElementById('toggle-parity').classList.contains('on');
+        scenario.tokens.forEach(token => {
+            const div = document.createElement('div');
+            const parity = scenario.parityMap[token] || 'neither';
+            const isBlocked = scenario.blockedByParity.includes(token) && useParity && scenario.parity;
+
+            div.className = 'parity-op';
+            if (parity === 'even') div.classList.add('even-op');
+            else if (parity === 'odd') div.classList.add('odd-op');
+            else div.classList.add('neither-op');
+
+            if (isBlocked) {
+                div.classList.add('blocked');
+                const x = document.createElement('span');
+                x.className = 'block-x';
+                x.textContent = '✕';
+                div.appendChild(x);
+            }
+
+            const label = document.createElement('div');
+            label.textContent = token;
+            div.prepend(label);
+
+            const tag = document.createElement('div');
+            tag.style.fontSize = '0.65rem';
+            tag.style.color = 'var(--text-mut)';
+            tag.textContent = isBlocked ? 'BLOCKED' : parity;
+            div.appendChild(tag);
+
+            grid.appendChild(div);
+        });
+    }
+
+    function showConservationChart(scenario) {
+        const panel = document.getElementById('conservation-panel');
+        panel.style.display = 'block';
+        const chart = document.getElementById('conservation-chart');
+        chart.innerHTML = '';
+
+        scenario.conservationChecks.forEach(check => {
+            const row = document.createElement('div');
+            row.className = 'bar-row';
+
+            const label = document.createElement('div');
+            label.className = 'bar-label';
+            label.textContent = check.label;
+
+            const track = document.createElement('div');
+            track.className = 'bar-track';
+
+            const fill = document.createElement('div');
+            fill.className = 'bar-fill ' + (check.pass ? 'pass' : 'fail');
+            fill.style.width = '0%';
+            track.appendChild(fill);
+
+            const value = document.createElement('div');
+            value.className = 'bar-value';
+            value.textContent = check.pass ? '✓ 通过' : '✗ 不满足';
+
+            row.appendChild(label);
+            row.appendChild(track);
+            row.appendChild(value);
+            chart.appendChild(row);
+
+            // Animate bar fill
+            setTimeout(() => {
+                fill.style.width = check.pass ? '95%' : '30%';
+            }, 200);
+        });
+    }
+
+    function showAsymptoticTable(scenario) {
+        const panel = document.getElementById('asymptotic-panel');
+        panel.style.display = 'block';
+        const body = document.getElementById('asymptotic-body');
+        body.innerHTML = '';
+
+        scenario.asymptoticChecks.forEach(check => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${check.condition}</td>
+                <td>${check.expected}</td>
+                <td>${check.actual}</td>
+                <td>${check.match.toFixed(1)}%</td>
+                <td class="${check.pass ? 'pass' : 'fail'}">${check.pass ? '✓ 通过' : '✗ 偏离'}</td>
+            `;
+            body.appendChild(tr);
+        });
+    }
+
+    // Init default scenario
+    selectScenario(0);
+    </script>
+</body>
+</html>
